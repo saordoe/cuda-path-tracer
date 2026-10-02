@@ -68,10 +68,14 @@ struct RenderState
     std::string imageName;
 };
 
+// Color is our final Li. E += T * Le where T is the throughput and Le is emissive light
+// Throughput is accumulated thru bounces, fcostheta 
 struct PathSegment
 {
-    Ray ray;
-    glm::vec3 color;
+    Ray wo;
+    glm::vec3 wi;
+    glm::vec3 throughput;
+    glm::vec3 color; // incoming radiance
     int pixelIndex;
     int remainingBounces;
 };

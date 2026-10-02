@@ -44,14 +44,27 @@ __host__ __device__ glm::vec3 calculateRandomDirectionInHemisphere(
         + sin(around) * over * perpendicularDirection2;
 }
 
-__host__ __device__ void scatterRay(
+
+// COSINE-WEIGHTED SAMPLING
+// BRDF sampling based on diffuse doesn't exist because diffuse brdf does not 
+// take in wi. So there is no way to sample wi to optimize for diffuse. Instead
+// what we can sample for is the cos(theta) term yay
+__host__ __device__ void sampleWi(
     PathSegment & pathSegment,
     glm::vec3 intersect,
     glm::vec3 normal,
     const Material &m,
     thrust::default_random_engine &rng)
 {
-    // TODO: implement this.
     // A basic implementation of pure-diffuse shading will just call the
     // calculateRandomDirectionInHemisphere defined above.
+    glm::vec3 woDirection = -pathSegment.wo.direction;
+    glm::vec3 reversedNormal = glm::dot(woDirection, normal) < 0.0f ? -normal : normal;
+    
+    pathSegment.wi = calculateRandomDirectionInHemisphere(reversedNormal, rng);
 }
+
+// Diffuse technically doesn't need wi (or wo lol)
+__host__ __device__ glm::vec3 diffuseBRDF(const Material &m) {
+    return m.color / PI; // albedo divided by pi
+};
