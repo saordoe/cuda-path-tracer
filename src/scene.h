@@ -11,6 +11,8 @@ public:
     Scene(std::string filename);
 
     std::vector<Geom> geoms;
+    // for tinygltf models
+    std::vector<Triangles> triangles;
     std::vector<Material> materials;
     RenderState state;
 };
