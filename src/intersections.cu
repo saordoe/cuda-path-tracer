@@ -111,3 +111,51 @@ __host__ __device__ float sphereIntersectionTest(
 
     return glm::length(r.origin - intersectionPoint);
 }
+
+__host__ __device__ float triangleIntersectionTest(
+    Triangle tri,
+    Ray r, 
+    glm::vec3& intersectionPoint,
+    glm::vec3 &normal,
+    bool &outside)
+{
+    glm::vec3 v0 = tri.vertices[0];
+    glm::vec3 v1 = tri.vertices[1];
+    glm::vec3 v2 = tri.vertices[2];
+
+    glm::vec3 faceNormal = glm::cross(v1 - v0, v2 - v0);
+    
+    float denom = glm::dot(faceNormal, r.direction);
+    if (fabsf(denom) < 1e-8f) {
+        return -1.0f;
+    }
+    float t = glm::dot(faceNormal, v0 - r.origin) / denom;
+    if (t < 0.0001f) {
+        return -1.0f;
+    }
+
+    glm::vec3 p = r.origin + t * r.direction;
+
+    float ogArea = glm::dot(faceNormal, faceNormal);
+    float w1 = glm::dot(glm::cross(v2 - v1, p - v1), faceNormal);
+    float w2 = glm::dot(glm::cross(v0 - v2, p - v2), faceNormal);
+    float w3 = glm::dot(glm::cross(v1 - v0, p - v0), faceNormal);
+
+    if (w1 < 0.0f || w2 < 0.0f || w3 < 0.0f) {
+        return -1.0f;
+    }
+
+    float b0 = w1 / ogArea;
+    float b1 = w2 / ogArea;
+    float b2 = w3 / ogArea;
+
+    intersectionPoint = p;
+    normal = glm::normalize(b0 * tri.normals[0] + b1 * tri.normals[1] + b2 * tri.normals[2]);
+
+    outside = glm::dot(normal, r.direction) < 0.0f;
+    if (!outside) {
+        normal = -normal;
+    }
+
+    return glm::length(intersectionPoint - r.origin);
+}

@@ -12,7 +12,7 @@ public:
 
     std::vector<Geom> geoms;
     // for tinygltf models
-    std::vector<Triangles> triangles;
+    std::vector<Triangle> triangles;
     std::vector<Material> materials;
     RenderState state;
 };

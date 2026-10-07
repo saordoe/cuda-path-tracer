@@ -65,10 +65,14 @@ __global__ void sendImageToPBO(uchar4* pbo, glm::ivec2 resolution, int iter, glm
         int index = x + (y * resolution.x);
         glm::vec3 pix = image[index];
 
+        glm::vec3 col = pix / float(iter);
+        glm::vec3 reinhard = col / (col + glm::vec3(1.0f));
+        glm::vec3 gamma_corrected = glm::pow(reinhard, glm::vec3(0.454545f));
+
         glm::ivec3 color;
-        color.x = glm::clamp((int)(pix.x / iter * 255.0), 0, 255);
-        color.y = glm::clamp((int)(pix.y / iter * 255.0), 0, 255);
-        color.z = glm::clamp((int)(pix.z / iter * 255.0), 0, 255);
+        color.x = glm::clamp((int)(gamma_corrected.x * 255.0), 0, 255);
+        color.y = glm::clamp((int)(gamma_corrected.y * 255.0), 0, 255);
+        color.z = glm::clamp((int)(gamma_corrected.z * 255.0), 0, 255);
 
         // Each thread writes one pixel location in the texture (textel)
         pbo[index].w = 0;
@@ -82,6 +86,7 @@ static Scene* hst_scene = NULL;
 static GuiDataContainer* guiData = NULL;
 static glm::vec3* dev_image = NULL;
 static Geom* dev_geoms = NULL;
+static Triangle* dev_triangles = NULL;
 static Material* dev_materials = NULL;
 static PathSegment* dev_paths = NULL;
 static ShadeableIntersection* dev_intersections = NULL;
@@ -116,6 +121,9 @@ void pathtraceInit(Scene* scene)
 
     // self note: stuff i allocated myself 
     cudaMalloc(&dev_keys, pixelcount * sizeof(int)); 
+    
+    cudaMalloc(&dev_triangles, scene->triangles.size() * sizeof(Triangle));
+    cudaMemcpy(dev_triangles, scene->triangles.data(), scene->triangles.size() * sizeof(Triangle), cudaMemcpyHostToDevice);
 
     checkCUDAError("pathtraceInit");
 }
@@ -127,7 +135,8 @@ void pathtraceFree()
     cudaFree(dev_geoms);
     cudaFree(dev_materials);
     cudaFree(dev_intersections);
-    // s
+    cudaFree(dev_keys);
+    cudaFree(dev_triangles);
 
     checkCUDAError("pathtraceFree");
 }
@@ -181,6 +190,8 @@ __global__ void computeIntersections(
     PathSegment* pathSegments,
     Geom* geoms,
     int geoms_size,
+    Triangle* triangles,
+    int triangles_size,
     ShadeableIntersection* intersections)
 {
     int path_index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -193,7 +204,7 @@ __global__ void computeIntersections(
         glm::vec3 intersect_point;
         glm::vec3 normal;
         float t_min = FLT_MAX;
-        int hit_geom_index = -1;
+        int hit_material = -1;
         bool outside = true;
 
         glm::vec3 tmp_intersect;
@@ -220,21 +231,34 @@ __global__ void computeIntersections(
             if (t > 0.0f && t_min > t)
             {
                 t_min = t;
-                hit_geom_index = i;
+                hit_material = geom.materialid;
                 intersect_point = tmp_intersect;
                 normal = tmp_normal;
             }
         }
 
-        if (hit_geom_index == -1)
+        for (int i = 0; i < triangles_size; i++)
+        {
+            Triangle tri = triangles[i];
+            t = triangleIntersectionTest(tri, pathSegment.wo, tmp_intersect, tmp_normal, outside);
+
+            if (t > 0.0f && t_min > t)
+            {
+                t_min = t;
+                hit_material = tri.materialId;
+                intersect_point = tmp_intersect;
+                normal = tmp_normal;
+            }
+        }
+
+        if (hit_material == -1)
         {
             intersections[path_index].t = -1.0f;
         }
         else
         {
-            // The ray hits something
             intersections[path_index].t = t_min;
-            intersections[path_index].materialId = geoms[hit_geom_index].materialid;
+            intersections[path_index].materialId = hit_material;
             intersections[path_index].surfaceNormal = normal;
         }
     }
@@ -396,6 +420,8 @@ void pathtrace(uchar4* pbo, int frame, int iter)
             dev_paths,
             dev_geoms,
             hst_scene->geoms.size(),
+            dev_triangles, 
+            hst_scene->triangles.size(),
             dev_intersections
         );
         checkCUDAError("trace one bounce");

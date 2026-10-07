@@ -1,10 +1,18 @@
-#include "tiny_gltf_v3.h"
-#include "glm/glm.hpp"
+#pragma once
+#include "sceneStructs.h"
+#include <string>
+#include <vector>
 
 class Loader {
   public:
     Loader();
     ~Loader();
 
-    void load();
+    void load(
+      const std::string& path,
+      const glm::mat4& rootTransform,
+      int backupMaterial,
+      std::vector<Triangle>& triangles,
+      std::vector<Material>& materials
+    );
 };

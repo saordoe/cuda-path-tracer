@@ -6,7 +6,6 @@
 
 #include <string>
 #include <vector>
-#include <array>
 
 #define BACKGROUND_COLOR (glm::vec3(0.0f))
 
@@ -36,8 +35,8 @@ struct Geom
 
 struct Triangle
 {
-    std::array<glm::vec3, 3> vertices;
-    std::array<glm::vec3, 3> normals;
+    glm::vec3 vertices[3];
+    glm::vec3 normals[3];
     int materialId;
 };
 
