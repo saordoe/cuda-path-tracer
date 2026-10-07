@@ -20,7 +20,7 @@
 #include "interactions.h"
 
 #define ERRORCHECK 1
-#define CONTIGUOUS 1 // choose 1 for contiguous by mat
+#define CONTIGUOUS 0 // choose 1 for contiguous by mat
 
 #define FILENAME (strrchr(__FILE__, '/') ? strrchr(__FILE__, '/') + 1 : __FILE__)
 #define checkCUDAError(msg) checkCUDAErrorFn(msg, FILENAME, __LINE__)
